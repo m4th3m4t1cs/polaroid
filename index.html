@@ -888,7 +888,7 @@ async function sendPhoto(blob, caption, sticker, voice) {
   const newSha = (await res.json()).content.sha;
   await putJSON(`note-to-${THEM}.json`, { sha: newSha, caption: caption || "", sticker: sticker || null, voice: voiceRef }, `note for ${THEM}`).catch(() => {});
   lastSent = { sha: newSha, at: Date.now() }; theyLoved = false;
-  notifyThem("photo", { caption: caption || "" });
+  notifyThem("photo", { caption: caption || "", voice: !!voiceRef });
   try { localStorage.setItem("last_sent", JSON.stringify(lastSent)); } catch {}
 }
 
@@ -1807,7 +1807,7 @@ $("songSend").onclick = async () => {
   if (!res || !res.ok) { btn.disabled = false; return toast("couldn't send the song"); }
   $("songSheet").classList.remove("open"); $("songPreviewFrame").src = "about:blank";
   toast(`song sent to ${THEM_NAME} ♪`);
-  notifyThem("song", { title: data.title || "" });
+  notifyThem("song", { title: data.title || "", note: data.note || "" });
 };
 
 async function loadSongs() {
