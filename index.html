@@ -607,6 +607,15 @@
   .polaroid#card { transform-origin: 50% -14px; animation: cardsway 8s cubic-bezier(.45,.05,.55,.95) infinite; will-change: transform; }
   @keyframes cardsway { 0%, 100% { transform: rotate(-1.3deg); } 50% { transform: rotate(1.3deg); } }
   @media (prefers-reduced-motion: reduce) { .polaroid#card { animation: none; } }
+  /* small phones: everything stays on screen */
+  html { overflow-x: clip; }
+  .send { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .send .bigbtn { min-width: 0; font-size: clamp(19px, 5.9vw, 23px); gap: 7px; }
+  .notifybar { top: calc(80px + env(safe-area-inset-top)); }
+  @media (max-width: 400px) {
+    .polaroid, .under { width: min(60vw, 360px, 46dvh); }
+    .booth { left: calc(50% + min(30vw, 180px, 23dvh) + 6px); }
+  }
 </style>
 </head>
 <body>
