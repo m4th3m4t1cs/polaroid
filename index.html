@@ -616,6 +616,13 @@
     .polaroid, .under { width: min(60vw, 360px, 46dvh); }
     .booth { left: calc(50% + min(30vw, 180px, 23dvh) + 6px); }
   }
+  /* the main screen is one fixed page: it never scrolls or bounces when dragged */
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  .app { height: 100dvh; min-height: 0; overflow: hidden; }
+  .sheet { overflow-y: auto; overscroll-behavior: contain; }
+  .notifybar { position: relative; left: auto; right: auto; top: auto; bottom: auto; flex: none; margin: 16px 0 0; z-index: 2; }
+  .app.tight .stage { padding: 0; } .app.tight .notifybar { margin-top: 10px; } .app.tight .send { padding-top: 6px; } .app.tight .foot { padding-top: 4px; }
+  .app > header, .app > .send, .app > .songbtn, .app > .foot { flex: none; }
 </style>
 </head>
 <body>
@@ -630,6 +637,7 @@
       <button class="scene-btn" id="sceneBtn" aria-label="Change room view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 12.5 12 4l9 8.5M5.5 10.5V20h13v-9.5"/><path d="M10 20v-5h4v5"/></svg></button>
     </div>
   </header>
+  <button class="hint notifybar" id="notifyBar" hidden>🔔 <b>Get a buzz</b> when <span class="themName"></span> sends you something. Tap to turn on.</button>
 
   <div class="stage">
     <div class="candle" id="candle" aria-live="polite">
@@ -737,7 +745,6 @@
 <div class="toast" id="toast"></div>
 <div class="hearts" id="hearts"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><radialGradient id="waxheart" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#d9545f"/><stop offset=".5" stop-color="#aa2438"/><stop offset="1" stop-color="#6c1121"/></radialGradient></defs></svg>
-<button class="hint notifybar" id="notifyBar" hidden>🔔 <b>Get a buzz</b> when <span class="themName"></span> sends you something. Tap to turn on.</button>
 <div class="hint" id="hint" hidden>Keep it on your home screen: tap <b>⋯</b> then <b>Share</b>, then <b>Add to Home Screen</b>.<button id="hideHint" aria-label="Close">✕</button></div>
 
 <script>
@@ -1403,9 +1410,11 @@ function toast(msg) {
    What happened to the photo I sent (top-right chip)
    ========================================================= */
 let sentThumb = (() => { try { return localStorage.getItem("sent_thumb") || ""; } catch { return ""; } })();
+const SENT_CHIP = 5 * 60 * 1000;   // the "sent" chip shows for 5 minutes after sending
+setInterval(() => { if (!$("sent").hidden) renderSent(); }, 15000);
 function renderSent() {
   const chip = $("sent");
-  if (!lastSent || Date.now() - lastSent.at > LIFETIME) { chip.hidden = true; return; }
+  if (!lastSent || Date.now() - lastSent.at > SENT_CHIP) { chip.hidden = true; return; }
   chip.hidden = false;
   $("sentImg").src = sentThumb; $("sentImg").hidden = !sentThumb;
   $("sentText").innerHTML = theyLoved ? `<b>${THEM_NAME}</b> loved it <span class="heart">♥</span>` : theySaw ? `seen by <b>${THEM_NAME}</b>` : `sent · ${ago(Date.now() - lastSent.at)}`;
@@ -1708,9 +1717,11 @@ function dragify(el) {
       el.style.zIndex = top;
       layout[el.dataset.key] = myMoves[el.dataset.key] = { x: el.offsetLeft / W, y: el.offsetTop / W, r: parseFloat(el.style.getPropertyValue("--r")) || 0, z: top };
       saveLayout();
-    } else if (start && !moved) el._open();
+    } else if (start && !moved) tapped = true;   // open on the click that follows, so that click can't land on (and close) what just opened
     start = null;
   };
+  let tapped = false;
+  el.addEventListener("click", () => { if (tapped) { tapped = false; el._open(); } });
   el.addEventListener("pointerup", end);
   el.addEventListener("pointercancel", () => { clearTimeout(timer); if (lifted === el) end(); start = null; });
 }
@@ -1978,6 +1989,28 @@ $("hideHint").onclick = () => { $("hint").hidden = true; try { localStorage.setI
   setInterval(update, POLL);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) update(); });
 })();
+/* =========================================================
+   Fit the main screen to this phone: shrink the polaroid until nothing is cut off
+   ========================================================= */
+function fitScreen() {
+  const app = $("app"), card = $("card"), under = document.querySelector(".under"), booth = $("nudgeBtn");
+  card.style.width = under.style.width = booth.style.left = "";
+  app.classList.remove("tight");
+  for (let i = 0; i < 4; i++) {
+    if (i === 2 && app.scrollHeight > app.clientHeight) app.classList.add("tight");   // tiny screens: less breathing room
+    const over = app.scrollHeight - app.clientHeight;
+    if (over <= 0) break;
+    const w = Math.max(120, card.offsetWidth - over / 1.25 - 2);
+    card.style.width = under.style.width = `${w}px`;
+    booth.style.left = `calc(50% + ${w / 2 + 6}px)`;
+  }
+}
+let fitQueued = false;
+const queueFit = () => { if (fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fitScreen(); }); };
+addEventListener("resize", queueFit);
+document.fonts && document.fonts.ready.then(queueFit);
+if (window.ResizeObserver) { const ro = new ResizeObserver(queueFit); ["songPill", "meta", "metaText", "cap", "wxLine", "sent", "notifyBar"].forEach(id => $(id) && ro.observe($(id))); }
+queueFit();
 </script>
 </body>
 </html>
